@@ -190,8 +190,12 @@ begin
 end;
 $$;
 
+-- Remove the previous signature if this setup script is reapplied after an upgrade.
+drop function if exists public.submit_attempt(uuid, integer, boolean);
+
 create or replace function public.submit_attempt(
   p_room_id uuid,
+  p_round_number integer,
   p_reaction_ms integer,
   p_false_start boolean
 )
@@ -216,6 +220,9 @@ begin
   for update;
   if not found or v_room.phase <> 'waiting' then
     raise exception 'There is no active round';
+  end if;
+  if v_room.round_number <> p_round_number then
+    raise exception 'This attempt belongs to another round';
   end if;
 
   if p_false_start is distinct from true then
@@ -259,7 +266,7 @@ set search_path = ''
 as $$
 declare
   v_room public.quicktap_rooms%rowtype;
-  v_now timestamptz := clock_timestamp();
+  v_now timestamptz;
 begin
   if (select auth.uid()) is null or not private.is_quicktap_member(p_room_id) then
     raise exception 'You are not a member of this room';
@@ -269,6 +276,7 @@ begin
   from public.quicktap_rooms
   where id = p_room_id
   for update;
+  v_now := clock_timestamp();
   if not found or v_room.phase <> 'waiting' then
     return;
   end if;
@@ -286,12 +294,12 @@ $$;
 revoke all on function public.create_room(text) from public, anon, authenticated;
 revoke all on function public.join_room(text, text) from public, anon, authenticated;
 revoke all on function public.start_round(uuid) from public, anon, authenticated;
-revoke all on function public.submit_attempt(uuid, integer, boolean) from public, anon, authenticated;
+revoke all on function public.submit_attempt(uuid, integer, integer, boolean) from public, anon, authenticated;
 revoke all on function public.finalize_round(uuid) from public, anon, authenticated;
 grant execute on function public.create_room(text) to authenticated;
 grant execute on function public.join_room(text, text) to authenticated;
 grant execute on function public.start_round(uuid) to authenticated;
-grant execute on function public.submit_attempt(uuid, integer, boolean) to authenticated;
+grant execute on function public.submit_attempt(uuid, integer, integer, boolean) to authenticated;
 grant execute on function public.finalize_round(uuid) to authenticated;
 
 do $$

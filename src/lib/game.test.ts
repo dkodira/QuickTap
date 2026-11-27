@@ -3,6 +3,9 @@ import {
   canFinalizeRound,
   normalizeRoomCode,
   reactionFromTap,
+  shouldApplyRoomSnapshot,
+  shouldCatchUpAfterSubscribe,
+  shouldRetryFinalization,
   signalPerformanceTime,
 } from "./game";
 
@@ -40,5 +43,23 @@ describe("round completion", () => {
 
   it("finishes when the five-second result window expires", () => {
     expect(canFinalizeRound(true, false, true)).toBe(true);
+  });
+});
+
+describe("realtime synchronization", () => {
+  it("ignores older or no-longer-active room snapshots", () => {
+    expect(shouldApplyRoomSnapshot(4, 5, "room-a", "room-a")).toBe(false);
+    expect(shouldApplyRoomSnapshot(5, 5, "room-b", "room-a")).toBe(false);
+    expect(shouldApplyRoomSnapshot(5, 5, "room-a", "room-a")).toBe(true);
+  });
+
+  it("catches up when the realtime channel subscribes or reconnects", () => {
+    expect(shouldCatchUpAfterSubscribe("SUBSCRIBED")).toBe(true);
+    expect(shouldCatchUpAfterSubscribe("CHANNEL_ERROR")).toBe(false);
+  });
+
+  it("keeps retrying finalization until the server reports results", () => {
+    expect(shouldRetryFinalization("waiting")).toBe(true);
+    expect(shouldRetryFinalization("results")).toBe(false);
   });
 });

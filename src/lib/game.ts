@@ -26,3 +26,20 @@ export function canFinalizeRound(
 ): boolean {
   return timedOut || (signalReached && allAttempted);
 }
+
+export function shouldApplyRoomSnapshot(
+  requestId: number,
+  latestRequestId: number,
+  activeRoomId: string | null,
+  snapshotRoomId: string,
+): boolean {
+  return requestId === latestRequestId && activeRoomId === snapshotRoomId;
+}
+
+export function shouldCatchUpAfterSubscribe(status: string): boolean {
+  return status === "SUBSCRIBED";
+}
+
+export function shouldRetryFinalization(phase: string): boolean {
+  return phase === "waiting";
+}

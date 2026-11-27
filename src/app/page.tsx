@@ -11,7 +11,15 @@ import {
   type PointerEvent,
 } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { canFinalizeRound, normalizeRoomCode, reactionFromTap, signalPerformanceTime } from "@/lib/game";
+import {
+  canFinalizeRound,
+  normalizeRoomCode,
+  reactionFromTap,
+  shouldApplyRoomSnapshot,
+  shouldCatchUpAfterSubscribe,
+  shouldRetryFinalization,
+  signalPerformanceTime,
+} from "@/lib/game";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import type { QuickTapPlayer, QuickTapRoom } from "@/lib/types";
 
@@ -92,9 +100,10 @@ export default function Home() {
   const connectionPromise = useRef<Promise<Connection | null> | null>(null);
   const signalPerformanceAt = useRef<number | null>(null);
   const endPerformanceAt = useRef<number | null>(null);
+  const refreshSequence = useRef(0);
+  const activeRoomId = useRef<string | null>(null);
   const attemptSent = useRef(false);
   const activeRoundKey = useRef("");
-  const finalizeRequested = useRef("");
 
   const ensureConnection = useCallback((): Promise<Connection | null> => {
     if (!connectionPromise.current) {
@@ -152,15 +161,47 @@ export default function Home() {
     if (codeFromLink) setJoinCode(codeFromLink);
   }, []);
 
-  const refreshRoom = useCallback(async (ready: Connection, id: string) => {
-    const [roomResult, playerResult] = await Promise.all([
-      ready.supabase.from("quicktap_rooms").select("*").eq("id", id).single(),
-      ready.supabase.from("quicktap_players").select("*").eq("room_id", id).order("joined_at"),
-    ]);
-    if (roomResult.error) throw roomResult.error;
-    if (playerResult.error) throw playerResult.error;
-    setRoom(roomResult.data as QuickTapRoom);
-    setPlayers((playerResult.data ?? []) as QuickTapPlayer[]);
+  useEffect(() => {
+    activeRoomId.current = roomId;
+    refreshSequence.current += 1;
+  }, [roomId]);
+
+  const refreshRoom = useCallback(async (ready: Connection, id: string): Promise<QuickTapRoom | null> => {
+    const requestId = ++refreshSequence.current;
+    let snapshot: { room: QuickTapRoom; players: QuickTapPlayer[] } | null = null;
+
+    // Room and player reads are separate requests. Recheck the round fields so a
+    // replay that lands between the two reads cannot combine old and new state.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const [roomResult, playerResult] = await Promise.all([
+        ready.supabase.from("quicktap_rooms").select("*").eq("id", id).single(),
+        ready.supabase.from("quicktap_players").select("*").eq("room_id", id).order("joined_at"),
+      ]);
+      if (roomResult.error) throw roomResult.error;
+      if (playerResult.error) throw playerResult.error;
+
+      const verifyResult = await ready.supabase.from("quicktap_rooms").select("*").eq("id", id).single();
+      if (verifyResult.error) throw verifyResult.error;
+      const roomBefore = roomResult.data as QuickTapRoom;
+      const roomAfter = verifyResult.data as QuickTapRoom;
+      const sameRound = roomBefore.round_number === roomAfter.round_number
+        && roomBefore.phase === roomAfter.phase
+        && roomBefore.signal_at === roomAfter.signal_at
+        && roomBefore.round_ends_at === roomAfter.round_ends_at;
+
+      if (sameRound) {
+        snapshot = { room: roomAfter, players: (playerResult.data ?? []) as QuickTapPlayer[] };
+        break;
+      }
+    }
+
+    if (!snapshot || !shouldApplyRoomSnapshot(requestId, refreshSequence.current, activeRoomId.current, id)) {
+      return null;
+    }
+
+    setRoom(snapshot.room);
+    setPlayers(snapshot.players);
+    return snapshot.room;
   }, []);
 
   useEffect(() => {
@@ -180,6 +221,7 @@ export default function Home() {
       .on("postgres_changes", { event: "*", schema: "public", table: "quicktap_rooms", filter: `id=eq.${roomId}` }, refresh)
       .on("postgres_changes", { event: "*", schema: "public", table: "quicktap_players", filter: `room_id=eq.${roomId}` }, refresh)
       .subscribe((status) => {
+        if (shouldCatchUpAfterSubscribe(status)) refresh();
         if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
           setError("Realtime disconnected. Check your connection or refresh the room.");
         }
@@ -187,6 +229,7 @@ export default function Home() {
 
     return () => {
       active = false;
+      refreshSequence.current += 1;
       void connection.supabase.removeChannel(channel);
     };
   }, [connection, refreshRoom, roomId]);
@@ -197,7 +240,6 @@ export default function Home() {
     if (activeRoundKey.current !== roundKey) {
       activeRoundKey.current = roundKey;
       attemptSent.current = false;
-      finalizeRequested.current = "";
       setAttemptPending(false);
       setLocalReaction(null);
       setLocalFalseStart(false);
@@ -256,17 +298,31 @@ export default function Home() {
 
   useEffect(() => {
     if (!connection || !room || room.phase !== "waiting" || !shouldFinalize) return;
-    const roundKey = `${room.id}:${room.round_number}`;
-    if (finalizeRequested.current === roundKey) return;
-    finalizeRequested.current = roundKey;
-    void (async () => {
+    let active = true;
+    let retryTimer: number | undefined;
+
+    const finalizeAndCheck = async () => {
       const { error: rpcError } = await connection.supabase.rpc("finalize_round", { p_room_id: room.id });
-      if (rpcError) {
-        finalizeRequested.current = "";
-        setError(rpcError.message);
+      if (!active) return;
+      if (rpcError) setError(rpcError.message);
+
+      let snapshot: QuickTapRoom | null = null;
+      try {
+        snapshot = await refreshRoom(connection, room.id);
+      } catch (caught) {
+        if (active) setError(errorMessage(caught));
       }
-    })();
-  }, [connection, room?.id, room?.phase, room?.round_number, shouldFinalize]);
+      if (active && (!snapshot || shouldRetryFinalization(snapshot.phase))) {
+        retryTimer = window.setTimeout(() => void finalizeAndCheck(), 750);
+      }
+    };
+
+    void finalizeAndCheck();
+    return () => {
+      active = false;
+      if (retryTimer !== undefined) window.clearTimeout(retryTimer);
+    };
+  }, [connection, refreshRoom, room?.id, room?.phase, room?.round_number, shouldFinalize]);
 
   async function handleCreate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -370,6 +426,7 @@ export default function Home() {
       try {
         const { error: rpcError } = await connection.supabase.rpc("submit_attempt", {
           p_room_id: room.id,
+          p_round_number: room.round_number,
           p_reaction_ms: reaction,
           p_false_start: falseStart,
         });
