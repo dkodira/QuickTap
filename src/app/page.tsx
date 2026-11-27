@@ -398,7 +398,7 @@ export default function Home() {
     }
   }
 
-  function handleTap() {
+  function handleTap(forceFalseStart = false) {
     if (!connection || !room || room.phase !== "waiting" || !userId || attemptSent.current) return;
     if (activePlayer?.attempted) return;
 
@@ -414,7 +414,7 @@ export default function Home() {
       return;
     }
 
-    const falseStart = signalAt === null || tappedAt < signalAt;
+    const falseStart = forceFalseStart || signalAt === null || tappedAt < signalAt;
     const reaction = falseStart ? null : reactionFromTap(signalAt, tappedAt);
     if (!falseStart && reaction === null) return;
 
@@ -440,15 +440,15 @@ export default function Home() {
     })();
   }
 
-  function handleGameKey(event: KeyboardEvent<HTMLButtonElement>) {
+  function handleGameKey(event: KeyboardEvent<HTMLElement>) {
     if (event.key === " " || event.key === "Enter") {
       event.preventDefault();
-      handleTap();
+      handleTap(!signalReached);
     }
   }
 
-  function handleGamePointer(event: PointerEvent<HTMLButtonElement>) {
-    if (event.button === 0) handleTap();
+  function handleGamePointer(event: PointerEvent<HTMLElement>) {
+    if (event.button === 0) handleTap(!signalReached);
   }
 
   async function copyInvite() {
@@ -470,7 +470,7 @@ export default function Home() {
     const reaction = activePlayer?.reaction_ms ?? localReaction;
     const green = signalReached;
     let headline = green ? "TAP NOW!" : "WAIT...";
-    let helper = green ? "Tap anywhere. Fastest finger wins." : "Hands off. The signal can come any second.";
+    let helper = green ? "Tap the green square. Fastest finger wins." : "Hands off. The signal can come any second.";
     if (hasAttempted && falseStart) {
       headline = green ? "FALSE START" : "TOO SOON";
       helper = green ? "Your tap was early. Stay for the results." : "Your attempt is locked for this round.";
@@ -483,12 +483,13 @@ export default function Home() {
 
     return (
       <main className={`round-screen ${green ? "round-green" : "round-red"}`}>
-        <button
-          type="button"
-          className="round-tap-target"
-          aria-label={hasAttempted ? headline : green ? "Tap now" : "Wait for the green signal"}
-          onPointerDown={handleGamePointer}
-          onKeyDown={handleGameKey}
+        <div
+          className="round-stage-content"
+          role={!green && !hasAttempted ? "button" : undefined}
+          tabIndex={!green && !hasAttempted ? 0 : -1}
+          aria-label={!green && !hasAttempted ? "Wait for the green signal" : undefined}
+          onPointerDown={!green && !hasAttempted ? handleGamePointer : undefined}
+          onKeyDown={!green && !hasAttempted ? handleGameKey : undefined}
         >
           <span className="round-topline">
             <span className="round-logo">QUICKTAP<span>.</span></span>
@@ -498,12 +499,24 @@ export default function Home() {
             <span className="round-kicker">{hasAttempted ? "ATTEMPT RECORDED" : "FASTEST FINGER FIRST"}</span>
             <span className="round-headline" aria-live="assertive">{headline}</span>
             <span className="round-instruction">{helper}</span>
+            {green && (
+              <button
+                type="button"
+                className="round-square-target"
+                aria-label={hasAttempted ? "Attempt already recorded" : "Tap the green square"}
+                disabled={hasAttempted}
+                onPointerDown={handleGamePointer}
+                onKeyDown={handleGameKey}
+              >
+                TAP
+              </button>
+            )}
           </span>
           <span className="round-bottomline">
             <span>{attemptedCount} / {players.length} locked in</span>
-            <span>{green ? "TAP THE SCREEN" : "NO EARLY TAPS"}</span>
+            <span>{green ? "TAP THE SQUARE" : "NO EARLY TAPS"}</span>
           </span>
-        </button>
+        </div>
       </main>
     );
   }

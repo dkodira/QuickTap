@@ -163,8 +163,8 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .round-screen { position: fixed; z-index: 100; inset: 0; min-height: 100svh; display: flex; overflow: auto; transition: background-color .2s ease, color .2s ease; }
 .round-red { color: #fff; background: radial-gradient(ellipse at center, #ff645a 0, #fa453b 50%, #e53530 100%); }
 .round-green { color: #11150a; background: radial-gradient(ellipse at center, #efff9b 0, #dfff55 47%, #c7ed27 100%); }
-.round-tap-target { width: 100%; min-height: 100svh; display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; padding: max(25px, env(safe-area-inset-top)) clamp(22px, 5vw, 70px) max(22px, env(safe-area-inset-bottom)); border: 0; color: inherit; background: transparent; text-align: center; touch-action: manipulation; }
-.round-tap-target:focus-visible { outline: 5px solid #111; outline-offset: -9px; }
+.round-stage-content { width: 100%; min-height: 100svh; display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; padding: max(25px, env(safe-area-inset-top)) clamp(22px, 5vw, 70px) max(22px, env(safe-area-inset-bottom)); color: inherit; text-align: center; touch-action: manipulation; }
+.round-stage-content:focus-visible { outline: 5px solid #111; outline-offset: -9px; }
 .round-topline, .round-bottomline { display: flex; align-items: center; justify-content: space-between; gap: 20px; font-size: 11px; font-weight: 900; letter-spacing: .16em; }
 .round-logo { font-size: 15px; font-weight: 900; letter-spacing: -.04em; }
 .round-green .round-logo span { color: #365000; }
@@ -174,6 +174,10 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .round-kicker { font-size: 12px; font-weight: 900; letter-spacing: .23em; }
 .round-headline { display: block; font-size: clamp(4rem, 18vw, 17rem); line-height: .82; letter-spacing: -.1em; font-weight: 950; }
 .round-instruction { max-width: 80vw; font-size: clamp(15px, 2vw, 20px); font-weight: 700; }
+.round-square-target { display: grid; width: clamp(100px, 17vmin, 138px); aspect-ratio: 1; place-items: center; margin: 16px auto 0; border: 4px solid rgba(255,255,255,.9); border-radius: 14px; color: #17210b; background: linear-gradient(145deg, #b8ee22, #80b70c); box-shadow: 0 14px 32px rgba(49,76,0,.28), inset 0 2px 0 rgba(255,255,255,.28); font-size: 17px; font-weight: 950; letter-spacing: .12em; cursor: pointer; touch-action: manipulation; transition: transform .1s ease, filter .1s ease; }
+.round-square-target:active:not(:disabled) { transform: scale(.94); filter: brightness(.94); }
+.round-square-target:focus-visible { outline: 4px solid #17210b; outline-offset: 5px; }
+.round-square-target:disabled { cursor: default; opacity: .7; }
 .round-red .round-kicker, .round-red .round-instruction { color: rgba(255,255,255,.9); }
 .round-green .round-kicker { color: rgba(17,21,10,.66); }
 
@@ -217,7 +221,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
   .results-heading h1 { font-size: 4.2rem; }
   .winner-card { gap: 9px; padding: 12px 10px; }
   .winner-time { font-size: 13px; }
-  .round-tap-target { padding-inline: 19px; }
+  .round-stage-content { padding-inline: 19px; }
   .round-topline, .round-bottomline { font-size: 9px; letter-spacing: .1em; }
   .round-center { gap: 13px; }
   .round-kicker { font-size: 10px; }
