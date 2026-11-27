@@ -1,11 +1,11 @@
-# QuickTap — Fastest Finger First
+# QuickSquareTap — Fastest Finger First
 
 A casual real-time reaction game built with Next.js, TypeScript, Tailwind CSS, and Supabase Realtime.
 
 ## Run locally
 
 1. Create a Supabase project and enable **Anonymous Sign-Ins** under Authentication settings.
-2. Run [`supabase/quicktap.sql`](supabase/quicktap.sql) in the Supabase SQL Editor. It creates the tables, row-level security policies, game RPCs, and Realtime publication entries.
+2. Run [`supabase/quicktap.sql`](supabase/quicktap.sql) in the Supabase SQL Editor. It creates the tables, row-level security policies, game RPCs, and Realtime publication entries. If the project is already set up, rerun the script to update its functions; it does not delete room data.
 3. Copy `.env.example` to `.env.local` and set:
 
    ```env
@@ -30,6 +30,6 @@ Import this repository in Vercel. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLI
 
 ## How timing works
 
-The host's `start_round` RPC chooses a 2–6 second delay using the database clock and writes one `signal_at` timestamp shared by the room. Each browser maps that timestamp onto `performance.now()`, displays the green screen at that instant, and measures a tap from the monotonic clock. The database stores only the first attempt from each player. A valid tap is accepted during the five seconds after the scheduled signal; the round moves to results when everyone has attempted or a client calls `finalize_round` after the shared deadline.
+The host's `start_round` RPC chooses a 2–10 second delay using the database clock and writes one `signal_at` timestamp shared by the room. Each browser maps that timestamp onto `performance.now()`, displays the green screen at that instant, and measures a tap from the monotonic clock. The green target position is derived from the room ID and round number, so it moves between rounds while staying in the same place for everyone in a given round. The database stores only the first attempt from each player. A valid tap is accepted during the five seconds after the scheduled signal; the round moves to results when everyone has attempted or a client calls `finalize_round` after the shared deadline.
 
 Reaction values come from the browser, so they are not proof against cheating. Network delivery, local clock skew, browser scheduling, display refresh, background tabs, and input hardware can affect results. Players can also modify their browser code or fabricate values. The database enforces room membership, host-only round starts, one submission per player per round, and the result window, but this is a casual demonstration rather than a secure competition.

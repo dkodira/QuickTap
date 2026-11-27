@@ -7,6 +7,7 @@ import {
   shouldCatchUpAfterSubscribe,
   shouldRetryFinalization,
   signalPerformanceTime,
+  squareTargetPosition,
 } from "./game";
 
 describe("room codes", () => {
@@ -32,6 +33,16 @@ describe("reaction timing", () => {
 
   it("rejects reaction values outside the five-second round window", () => {
     expect(reactionFromTap(1_000, 6_001)).toBeNull();
+  });
+});
+
+describe("shared square target placement", () => {
+  it("gives every player the same position for a room and round", () => {
+    expect(squareTargetPosition("room-a", 3)).toEqual(squareTargetPosition("room-a", 3));
+  });
+
+  it("moves the square to a different position each round", () => {
+    expect(squareTargetPosition("room-a", 3)).not.toEqual(squareTargetPosition("room-a", 4));
   });
 });
 

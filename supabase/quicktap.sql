@@ -179,7 +179,7 @@ begin
   where room_id = p_room_id;
 
   v_signal_at := clock_timestamp()
-    + make_interval(secs => 2 + floor(random() * 5)::integer);
+    + make_interval(secs => 2 + floor(random() * 9)::integer);
 
   update public.quicktap_rooms
   set phase = 'waiting',

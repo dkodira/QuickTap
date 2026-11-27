@@ -19,6 +19,7 @@ import {
   shouldCatchUpAfterSubscribe,
   shouldRetryFinalization,
   signalPerformanceTime,
+  squareTargetPosition,
 } from "@/lib/game";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import type { QuickTapPlayer, QuickTapRoom } from "@/lib/types";
@@ -32,9 +33,9 @@ function errorMessage(error: unknown): string {
 
 function Logo() {
   return (
-    <a href="/" className="brand-mark flex items-center gap-2.5" aria-label="QuickTap home">
+    <a href="/" className="brand-mark flex items-center gap-2.5" aria-label="QuickSquareTap home">
       <span className="brand-icon" aria-hidden="true">Q</span>
-      <span>quicktap<span className="brand-period">.</span></span>
+      <span>QuickSquareTap<span className="brand-period">.</span></span>
     </a>
   );
 }
@@ -469,6 +470,7 @@ export default function Home() {
     const falseStart = activePlayer?.false_start || localFalseStart;
     const reaction = activePlayer?.reaction_ms ?? localReaction;
     const green = signalReached;
+    const targetPosition = squareTargetPosition(room.id, room.round_number);
     let headline = green ? "TAP NOW!" : "WAIT...";
     let helper = green ? "Tap the green square. Fastest finger wins." : "Hands off. The signal can come any second.";
     if (hasAttempted && falseStart) {
@@ -492,7 +494,7 @@ export default function Home() {
           onKeyDown={!green && !hasAttempted ? handleGameKey : undefined}
         >
           <span className="round-topline">
-            <span className="round-logo">QUICKTAP<span>.</span></span>
+            <span className="round-logo">QUICKSQUARETAP<span>.</span></span>
             <span>ROUND {String(room.round_number).padStart(2, "0")}</span>
           </span>
           <span className="round-center">
@@ -505,6 +507,7 @@ export default function Home() {
                 className="round-square-target"
                 aria-label={hasAttempted ? "Attempt already recorded" : "Tap the green square"}
                 disabled={hasAttempted}
+                style={{ left: `${targetPosition.x}%`, top: `${targetPosition.y}%` }}
                 onPointerDown={handleGamePointer}
                 onKeyDown={handleGameKey}
               >
@@ -666,7 +669,7 @@ export default function Home() {
           <h1>Fastest<br /><span>finger first.</span></h1>
           <p className="body-copy">A little patience. A lot of reflex. Get your friends in and see who taps first.</p>
           <div className="hero-facts">
-            <div><strong>2–6<span>s</span></strong><span>random wait</span></div>
+            <div><strong>2–10<span>s</span></strong><span>random wait</span></div>
             <i aria-hidden="true" />
             <div><strong>1</strong><span>shot each</span></div>
             <i aria-hidden="true" />
@@ -727,7 +730,7 @@ export default function Home() {
       </section>
 
       {error && <ErrorNotice message={error} />}
-      <footer className="page-footer home-footer"><span>QUICKTAP — FASTEST FINGER FIRST</span><span>MADE FOR THE MOMENT</span></footer>
+      <footer className="page-footer home-footer"><span>QUICKSQUARETAP — FASTEST FINGER FIRST</span><span>MADE FOR THE MOMENT</span></footer>
     </main>
   );
 }
